@@ -1429,23 +1429,6 @@
     return disp.length;
   }
 
-  /* 光标紧贴右括号左侧、且该括号内已含运算符（内部运算已完成）→ 视为可跳出 */
-  function caretAfterCompleteParen(){
-    if(caretPos >= exprStr.length || exprStr[caretPos] !== ')') return false;
-    var depth = 0, openIdx = -1;
-    for(var i = caretPos - 1; i >= 0; i--){
-      var ch = exprStr[i];
-      if(ch === ')') depth++;
-      else if(ch === '('){ if(depth === 0){ openIdx = i; break; } depth--; }
-    }
-    if(openIdx < 0) return false;
-    var inner = exprStr.slice(openIdx + 1, caretPos);
-    /* 必须以值结尾（数字/右括号/阶乘/百分号），若以运算符结尾说明运算未完成 */
-    if(/[+×÷^\-%.]$/.test(inner)) return false;
-    /* 排除开头负号后，内部须含二元运算符（说明括号已完成一段运算） */
-    return /[+×÷^]/.test(inner) || /-[^-]/.test(inner.slice(1));
-  }
-
   /* 智能判断括号键应插入 '(' 还是 ')'
      规则：
        1) 场上无未闭合左括号 → '('
@@ -1472,10 +1455,7 @@
     if(String(text).length + exprStr.length > NUMERIC.MAX_EXPR_LEN){ showToast('表达式过长'); return; }
     justEvaluated = false; resultRaw = null;
     resultEl.classList.remove('error');
-    /* 括号内运算已完成时输入运算符 → 光标跳出右括号，符合直觉
-       例：() 填 1+2 后按 × 应得到 (1+2)× 而非 (1+2×) */
-    var isOp = /^[+\-×÷^%]+$/.test(text);
-    if(isOp && caretAfterCompleteParen()) caretPos += 1;
+    /* 光标停在括号内就在括号内续算（不再自动跳出右括号——v1.10.3 按用户用法移除） */
     exprStr = exprStr.slice(0, caretPos) + text + exprStr.slice(caretPos);
     caretPos += text.length;
     render();
@@ -1835,17 +1815,40 @@
   }
 
   /* ---------- wire events ---------- */
-  document.getElementById('keypad').addEventListener('click', function(ev){
-    var btn = ev.target.closest('button');
-    if(!btn) return;
+  /* 双路输入：pointerdown 按下即生效（绕过 click 手势合成的延迟与快速连点丢键，
+     v1.10.3）；紧随其后的合成 click 在 600ms 内去重忽略；无 pointerdown 的
+     激活路径（TalkBack/键盘 Enter）走 click 兜底 */
+  var lastKeypadPD = 0;
+  function keypadDispatch(btn){
     if(btn.dataset.ins != null){ insertText(btn.dataset.ins); }
     else if(btn.dataset.act){ handleAction(btn.dataset.act); }
+  }
+  document.getElementById('keypad').addEventListener('pointerdown', function(ev){
+    var btn = ev.target.closest('button');
+    if(!btn) return;
+    lastKeypadPD = Date.now();
+    keypadDispatch(btn);
+  });
+  document.getElementById('keypad').addEventListener('click', function(ev){
+    if(ev.detail >= 1) return;   /* 真实指针/触摸 click：pointerdown 主路已生效 */
+    var btn = ev.target.closest('button');
+    if(!btn) return;
+    keypadDispatch(btn);
   });
 
-  /* 显示区内的退格键（不在 keypad 容器内，单独绑定） */
-  document.querySelector('.backspace-btn').addEventListener('click', function(){
+  /* 显示区内的退格键（不在 keypad 容器内，单独绑定；双路同上） */
+  var lastBsPD = 0;
+  function bsDispatch(){
     if(justEvaluated && state.unit !== 0 && resultRaw !== null) return;
     backspace();
+  }
+  document.querySelector('.backspace-btn').addEventListener('pointerdown', function(){
+    lastBsPD = Date.now();
+    bsDispatch();
+  });
+  document.querySelector('.backspace-btn').addEventListener('click', function(ev){
+    if(ev.detail >= 1) return;
+    bsDispatch();
   });
 
   /* ---------- toast / clipboard ---------- */
@@ -2436,7 +2439,7 @@
     { selector: '#histSeg', title: '自动 / 手动记录',
       body: '<p>历史有两种记法：</p><ul><li><b>自动</b>：输入停顿约 10 秒就自动记，不用按 =（时长在设置里可调）。</li><li><b>手动</b>：按 = 号才记。</li></ul>' },
     { selector: 'button[data-act="paren"]', title: '智能括号',
-      body: '<p>只用一个 <b>()</b> 键：</p><ul><li>场上没有括号时它是左括号；</li><li>有未闭合时它补右括号；</li><li>括号里算完，运算符自动跳出括号外。</li></ul>' },
+      body: '<p>只用一个 <b>()</b> 键：</p><ul><li>场上没有括号时它是左括号；</li><li>有未闭合时它补右括号；</li><li>想继续在括号里算，光标点进去接着输就行。</li></ul>' },
     { selector: '#stepBtn', title: '算式分解',
       body: '<p>顶栏这个按钮把当前算式<b>按运算优先级拆开</b>，一步步展示先算哪、后算哪，每步都带替换后的完整算式。</p><ul><li>复杂长式子（财务套算、嵌套括号）一眼看清顺序。</li><li>分解的终值与主显示始终一致。</li></ul>' },
     { selector: '#helpBtn', title: '千分位速读卡',
