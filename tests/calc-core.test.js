@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const HTML = path.resolve(__dirname, '..', 'www', 'index.html');
+const HTML = path.resolve(__dirname, '..', 'app', 'index.html');
 const html = fs.readFileSync(HTML, 'utf8');
 const START = '/* ==== CALC CORE START ==== */';
 const END = '/* ==== CALC CORE END ==== */';
@@ -186,6 +186,25 @@ test('展示归一：0.1+0.2、1.005、连续累加、千分位与单位', () =>
   assert.equal(core.formatWithUnit(1000), '1,000'); /* 0.00001亿 → 回退原值 */
   core.formatWithUnit(0);
   setEnv(true, 0);
+});
+
+/* ---------------- 加减抵消残差：真值为 0 时不得露出 ulp 噪声 ---------------- */
+test('抵消残差：多数字相减=0 显示 0，真实微小值不被误杀', () => {
+  const shown = (expr, deg) => core.formatResult(val(expr, deg));
+  /* 用户实测场景：操作数量级 128~256，残差 1 ulp（±2.8e-14） */
+  assert.equal(shown('200.11-100.06-100.05'), '0');
+  assert.equal(shown('0.1+0.2-0.3'), '0');
+  assert.equal(shown('100-99.99-0.01'), '0');
+  /* 精确相消走 v===0 原有分支，行为不变 */
+  assert.equal(shown('2333.33-1000-1333.33'), '0');
+  /* 相对判据不误杀：真实微小结果仍按科学计数法展示
+     （tokenizer 不支持 e 记数输入，e 是欧拉常数，须用十进制字面量） */
+  assert.notEqual(shown('0.0000000000001+0.0000000000002'), '0');
+  assert.match(shown('0.0000000000001+0.0000000000002'), /e/);
+  /* 字面量直接求值不经过加减抵消，原样展示 */
+  assert.match(shown('0.0000000000001'), /e/);
+  /* 归零后的 0 参与后续除法：数学真值除零仍正确拦截 */
+  assert.equal(calc('1/(200.11-100.06-100.05)').code, 'E_DIV_ZERO');
 });
 
 /* ---------------- 深度嵌套不溢出（有限深度） ---------------- */
