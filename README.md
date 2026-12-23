@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/协议-MIT-20201e?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/平台-Android%207%2B-20201e?style=flat-square)](https://github.com/benyichan/ink-calculator/releases)
 
-[**🌐 产品介绍落地页**](https://benyichan.github.io/ink-calculator/) · [**📱 下载 APK v1.10.1**](apk/ink-calculator-v1.10.1.apk) · [**🏷 Releases**](https://github.com/benyichan/ink-calculator/releases) · [**▶️ 浏览器在线体验**](https://benyichan.github.io/ink-calculator/app/index.html)
+[**🌐 产品介绍落地页**](https://benyichan.github.io/ink-calculator/) · [**📱 下载 APK v1.11.2**](apk/ink-calculator-v1.11.2.apk) · [**🏷 Releases**](https://github.com/benyichan/ink-calculator/releases) · [**▶️ 浏览器在线体验**](https://benyichan.github.io/ink-calculator/app/index.html)
 
 ![screenshot](assets/screenshot.png)
 
@@ -24,12 +24,13 @@
 
 ## 特性
 
-- **墨水屏视觉**：纸色底、深灰细描边、CASIO 式细边框按键、纸感噪点纹理，深浅双主题
+- **亚克力毛玻璃 UI**：冷灰画布 + 三团色雾、玻璃卡片与玻璃胶囊按键、悬浮分段条，深浅双主题（v1.11 重设计）
 - **光标级编辑**：表达式任意位置插入/删除数字与运算符，点击定位光标，实时千分位显示
 - **智能括号**：单个 `()` 键自动判断插入左括号 / 右括号，连续输入按同向处理（复合公式）
 - **计算历史**：手动（按 `=` 才记录）/ 自动（停顿可配置，默认 10 秒自动记录）双模式，默认保留 30 条，多选删除 + 一键清空
 - **显示单位**：原值 / 千 / 万 / 十万 / 百万 / 千万 / 亿 / 十亿 / 百分比(%) / 人民币大写金额，结果态整体换算，历史记录实时重算
-- **科学模式**：三角函数、对数、幂、开方、阶乘、DEG/RAD、记忆功能
+- **科学模式**：三角函数、对数、幂、开方、阶乘、DEG/RAD
+- **算式分解**：任意算式按运算优先级逐步拆开，每步展示替换后的完整算式，终值与主显示一致
 - **贴心细节**：超长公式先缩字号后自动换行完整显示、零过多自动科学计数法、CASIO 式上下文百分号（`100-12.5% = 87.5`）、长按复制「算式 = 结果」整串到剪贴板
 - **千分位速读**：顶部 `?` 内置单位顺序、三段对应表、读数示例和 Excel 随机练习公式，练习时随手可查
 
@@ -37,23 +38,15 @@
 
 | 方式 | 入口 | 说明 |
 |---|---|---|
-| 📱 Android APK | [apk/ink-calculator-v1.10.1.apk](apk/ink-calculator-v1.10.1.apk) · [Releases](https://github.com/benyichan/ink-calculator/releases) | 自签名 release，Android 7.0 / API 24+，首次安装需允许「未知来源」 |
+| 📱 Android APK | [apk/ink-calculator-v1.11.2.apk](apk/ink-calculator-v1.11.2.apk) · [Releases](https://github.com/benyichan/ink-calculator/releases) | 自签名 release，Android 7.0 / API 24+，首次安装需允许「未知来源」 |
 | ▶️ 浏览器版 | [在线打开](https://benyichan.github.io/ink-calculator/app/index.html) 或本地 [app/index.html](app/index.html) | 单文件、零依赖、离线可用，与 APK 界面源码完全一致 |
 | 🌐 产品介绍 | [落地页](https://benyichan.github.io/ink-calculator/) |缘起、设计理念、体验演示、为谁而做 |
 
 ## 构建
 
-本机需 JDK 21（Android Studio 自带 JBR）、Android SDK、Node.js。
+浏览器版零构建：`app/index.html` 单文件直接打开即用。
 
-```bash
-npm install
-npx cap sync android
-cd android
-./gradlew assembleRelease
-# 产物：android/app/build/outputs/apk/release/app-release.apk
-```
-
-要重新签名：在 `android/app/` 放自己的 keystore，改 `android/app/build.gradle` 的 `signingConfigs`。
+Android APK 使用 Capacitor 打壳，打包工程（含 `package.json` / `android/` Gradle 工程 / 签名 keystore）**未随本仓库发布**，维护在本地私有目录；发布流程：同步 `app/index.html` 到工程的 `www/` → `npx cap sync android` → `./gradlew assembleRelease`，产物重命名后入库 `apk/` 并附到 GitHub Releases。要自行打包：Clone 仓库后按 `app/index.html` 的单文件结构接入任意 Capacitor / WebView 工程，或直接使用 Releases 里的签名 APK。
 
 ## 项目结构
 
@@ -79,7 +72,7 @@ cd android
 
 - **数值内核**：JavaScript IEEE-754 双精度。不是精确十进制 / 有理数内核，不做「1÷3×3 严格等于 1」的精确承诺。
 - **展示归一**：仅展示层按 12 位有效数字归一（`0.1+0.2 → 0.3`，`1.005×100 → 100.5`），中间值不用 `toFixed` 修正。
-- **容差**：`1e-12` 只用于 `sqrt / log / asin / acos / tan` 的定义域边界判断；除零按 `b === 0` 精确判断，`1/0` 报「不能除以零」。
+- **容差**：`1e-12` 用于 `sqrt / log / asin / acos / tan` 的定义域边界判断，以及**加减抵消残差归零**（`200.11-100.06-100.05 → 0`，相对操作数量级；已知取舍：万亿美元级小于该阈值的真实微小差会被归零，12 位有效展示下无感）。除零按 `b === 0` 精确判断，`1/0` 报「不能除以零」。
 - **幂运算**：右结合；`-2^2 = -4`，`(-2)^2 = 4`，`2^-3 = 0.125`；`0^0 = 1`（与 `Math.pow` 一致），负指数按倒数处理。
 - **百分号**：`A+B% = A + A×B/100`，`A*B% = A×(B/100)`；括号结果后接 `%` 视为普通值（`(20+10)% = 0.3`），不触发上下文百分号。
 - **安全上限**：表达式 500 字符 / 200 token / 解析深度 80 / 阶乘 ≤ 170；超限返回错误码，不卡死、不栈溢出。
@@ -93,7 +86,7 @@ cd android
 node --test tests/calc-core.test.js
 ```
 
-覆盖 206 条黄金用例、1000 条随机属性测试、500 条模糊输入测试，以及每个已修 BUG 的具名回归用例。依赖安全扫描：`npm audit --registry=https://registry.npmjs.org --omit=dev` → 0 个漏洞（Critical / High / Moderate / Low 均为 0）。
+覆盖 206 条黄金用例、1000 条随机属性测试、500 条模糊输入测试，以及每个已修 BUG 的具名回归用例。
 
 ## 协议
 

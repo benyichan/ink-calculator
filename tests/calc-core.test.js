@@ -22,7 +22,7 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(coreSource + '\n;globalThis.__core = {' +
-  'calculate, evaluate, tokenize, formatResult, formatDisplay, formatWithUnit,' +
+  'calculate, tokenize, formatResult, formatDisplay, formatWithUnit,' +
   'NUMERIC, UNITS, toSci, tooVerbose, scaleNum};', sandbox);
 const core = sandbox.__core;
 
@@ -181,7 +181,7 @@ test('展示归一：0.1+0.2、1.005、连续累加、千分位与单位', () =>
 
   setEnv(true, 2);
   assert.equal(core.formatWithUnit(1234567.89), '123.46万');
-  setEnv(true, 5);
+  setEnv(true, 6);
   assert.equal(core.formatWithUnit(1234567.89), '0.01亿');
   assert.equal(core.formatWithUnit(1000), '1,000'); /* 0.00001亿 → 回退原值 */
   core.formatWithUnit(0);
